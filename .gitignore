@@ -1,4 +1,12 @@
-# Byte-compiled / optimized / DLL files
+.venv/
+__pycache__/
+*.pyc
+dist/
+build/
+*.egg-info/
+/.vscode/
+outputs/
+tmp_out_test/# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
 *$py.class
