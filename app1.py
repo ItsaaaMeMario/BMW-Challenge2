@@ -133,17 +133,22 @@ def calculate_skill_score(profile, pdf_text):
     return profile
 
 # ────────────────────────────────────────────────
-# IMPROVED SKILL CHARTS
+# IMPROVED SKILL CHARTS (SAFE VERSION)
 # ────────────────────────────────────────────────
 def plot_skill_charts(skills_dict, expert_name):
-    """Plot radar and bar charts for skill distribution with clear labels and explanations."""
+    """Plot radar and bar charts for skill distribution with clear labels and error safety."""
+    if not skills_dict:
+        st.warning(f"⚠️ No skills found for {expert_name}, skipping chart.")
+        return
+
     skills = list(skills_dict.keys())
     values = list(skills_dict.values())
+
+    if not values or all(v == 0 for v in values):
+        st.warning(f"⚠️ No valid skill values for {expert_name}, skipping chart.")
+        return
+
     N = len(skills)
-
-    if all(v == 0 for v in values):
-        values = [0.1 for _ in values]  # avoid zero for radar chart
-
     angles = np.linspace(0, 2 * np.pi, N, endpoint=False).tolist()
     values += values[:1]
     angles += angles[:1]
@@ -163,8 +168,7 @@ def plot_skill_charts(skills_dict, expert_name):
     ax1.legend(loc="upper right", bbox_to_anchor=(1.3, 1.1), labelcolor='white')
     ax1.grid(color="gray", linestyle="dashed", linewidth=0.5, alpha=0.5)
 
-    # Annotate each skill value
-    max_val = max(values)
+    max_val = max(values) if values else 1
     for angle, val in zip(angles[:-1], values[:-1]):
         ax1.text(angle, val + max_val * 0.05, f"{int(val)}", ha='center', va='center', color='white', size=9)
 
@@ -179,7 +183,6 @@ def plot_skill_charts(skills_dict, expert_name):
     for bar, val in zip(bars, values[:-1]):
         ax2.text(val + 0.2, bar.get_y() + bar.get_height()/2, f"{int(val)}", va='center', color='white', size=9)
 
-    # Add explanation note below chart
     fig.text(0.5, -0.05,
              "Skill scores are derived from occurrences in the expert’s bio, company, and the uploaded BMW document.\n"
              "Higher values indicate stronger alignment with BMW-relevant skills.",
@@ -226,7 +229,7 @@ def search_github_bmw_profiles(per_page=10, max_pages=1, pdf_text=""):
     return all_users
 
 # ────────────────────────────────────────────────
-# DISPLAY SEARCH RESULTS
+# DISPLAY SEARCH RESULTS (TOP 10)
 # ────────────────────────────────────────────────
 st.markdown("### 🔎 Search BMW Experts on GitHub")
 
@@ -235,8 +238,8 @@ if st.button("Search & Rank Experts"):
         results = search_github_bmw_profiles(per_page=10, max_pages=2, pdf_text=pdf_text)
 
     if results:
-        st.success(f"✅ Found {len(results)} BMW-related profiles. Showing top 3:")
-        for i, r in enumerate(results[:3], start=1):
+        st.success(f"✅ Found {len(results)} BMW-related profiles. Showing top 10:")
+        for i, r in enumerate(results[:10], start=1):
             st.markdown(f"### 🏆 #{i}: [{r['name'] or r['username']}]({r['url']})")
             st.markdown(f"💼 **Company:** {r['company']}")
             st.markdown(f"📍 **Location:** {r['location'] or 'Unknown'}")
@@ -245,7 +248,7 @@ if st.button("Search & Rank Experts"):
             plot_skill_charts(r["skills_found"], r["name"] or r["username"])
             st.markdown("---")
 
-        st.session_state["results"] = results[:5]
+        st.session_state["results"] = results[:10]
     else:
         st.warning("No BMW-affiliated GitHub profiles found.")
 
