@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 import fitz
 from openai import OpenAI
 import functionCalling
+import githubAPI
 
 # ────────────────────────────────────────────────
 # OPTIONAL IMPORT FOR CUSTOM PDF EXTRACTION
@@ -106,9 +107,9 @@ st.markdown("</div>", unsafe_allow_html=True)
 # ────────────────────────────────────────────────
 # SKILL SCORING SYSTEM
 # ────────────────────────────────────────────────
-test = functionCalling.extract_skills_from_description("outputs/full_text.txt", client)
-SKILL_KEYWORDS = test["skills"]
-
+skills = functionCalling.extract_skills_from_description("outputs/full_text.txt", client)
+SKILL_KEYWORDS = skills["skills"]
+print(skills)
 WEIGHTS = {"bio": 2, "pdf": 3, "bmw_affiliation": 5}
 
 def calculate_skill_score(profile, pdf_text):
@@ -194,7 +195,7 @@ def plot_skill_charts(skills_dict, expert_name):
 # ────────────────────────────────────────────────
 # GITHUB SEARCH FUNCTION
 # ────────────────────────────────────────────────
-def search_github_bmw_profiles(per_page=10, max_pages=1, pdf_text=""):
+def old_search_github_bmw_profiles(per_page=10, max_pages=1, pdf_text=""):
     base_url = "https://api.github.com"
     headers = {'Accept': 'application/vnd.github.v3+json'}
     all_users = []
@@ -236,7 +237,7 @@ st.markdown("### 🔎 Search BMW Experts on GitHub")
 
 if st.button("Search & Rank Experts"):
     with st.spinner("Fetching BMW-affiliated profiles and computing skill scores..."):
-        results = search_github_bmw_profiles(per_page=10, max_pages=2, pdf_text=pdf_text)
+        results = githubAPI.search_github_bmw_profiles(per_page=10, max_pages=2, pdf_text=pdf_text)
 
     if results:
         st.success(f"✅ Found {len(results)} BMW-related profiles. Showing top 10:")
