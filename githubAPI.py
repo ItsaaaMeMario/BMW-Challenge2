@@ -63,7 +63,7 @@ def is_likely_bmw_employee(bio: str, company: str, location: str) -> bool:
 
     return score >= 3  # Require at least 3 points for high confidence
 
-def search_github_bmw_profiles(per_page: int = 30, max_pages: int = 3, pdf_text: str = "") -> List[Dict[str, Any]]:
+def search_github_bmw_profiles(per_page: int = 30, max_pages: int = 3, pdf_text: str = "", skills_keywords=None, weights=None) -> List[Dict[str, Any]]:
     """
     Searches GitHub for profiles likely belonging to BMW employees.
     
@@ -304,7 +304,7 @@ def search_github_bmw_profiles(per_page: int = 30, max_pages: int = 3, pdf_text:
                             'confidence_score': confidence
                         }
 
-                        app1.calculate_skill_score(profile, pdf_text)
+                        calculate_skill_score(profile, pdf_text, skills_keywords, weights)
                         all_users.append(profile)
                         print(json.dumps(profile, indent=2))
                         print("-" * 50)
@@ -321,6 +321,30 @@ def search_github_bmw_profiles(per_page: int = 30, max_pages: int = 3, pdf_text:
             time.sleep(1)
             
     return all_users
+
+
+def calculate_skill_score(profile, pdf_text, SKILL_KEYWORDS=None, WEIGHTS=None):
+    """Compute skill scores for a GitHub profile based on bio, company, and PDF content."""
+    bio_text = (profile.get("bio") or "").lower()
+    company_text = (profile.get("company") or "").lower()
+    pdf_text = (pdf_text or "").lower()
+
+    skills_found = {}
+    for skill in SKILL_KEYWORDS:
+        s = skill.lower()
+        score = 0
+        if s in bio_text:
+            print("found skill in bio")
+            score += WEIGHTS["bio"]
+        skills_found[skill] = score
+
+    bmw_bonus = WEIGHTS["bmw_affiliation"] if "bmw" in company_text or "bmw" in bio_text else 0
+    total_score = sum(skills_found.values()) + bmw_bonus
+    profile["skills_found"] = skills_found
+    profile["skill_score"] = total_score
+    return profile
+
+
 
 def save_results(profiles: List[Dict[str, Any]], filename: str = "github_candidates.json") -> None:
     """

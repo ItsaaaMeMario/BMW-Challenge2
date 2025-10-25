@@ -15,6 +15,10 @@ def extract_skills_from_description(file_path: str, client: OpenAI) -> dict:
         On error, returns a dict with empty lists and an "error" field describing the problem.
     """
 
+    # If no client provided, return safe empty result
+    if client is None:
+        return {"skills": [], "education": [], "error": "No OpenAI client provided"}
+
     # 3. Read the text file
     try:
         with open(file_path, 'r', encoding='utf-8') as f:

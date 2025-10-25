@@ -52,7 +52,9 @@ st.markdown("<p class='sub-title'>AI-powered system to identify BMW-affiliated e
 # API KEY INPUT
 # ────────────────────────────────────────────────
 with st.expander("🔐 Enter your OpenAI API key to enable AI chat"):
-    api_key = st.text_input("Enter your OpenAI API key:", type="password")
+    # Provide an explicit key to avoid StreamlitDuplicateElementId when widgets
+    # with the same label are created in different files or reruns.
+    api_key = st.text_input("Enter your OpenAI API key:", type="password", key="openai_api_key")
     if api_key:
         st.success("✅ API key loaded successfully!")
 
@@ -103,7 +105,14 @@ st.markdown("</div>", unsafe_allow_html=True)
 # SKILL SCORING
 # ────────────────────────────────────────────────
 test = functionCalling.extract_skills_from_description("outputs/full_text.txt", client)
-SKILL_KEYWORDS = test["skills"]
+# Defensive handling for SKILL_KEYWORDS
+SKILL_KEYWORDS = []
+if isinstance(test, dict):
+    SKILL_KEYWORDS = test.get("skills") or []
+if not isinstance(SKILL_KEYWORDS, list):
+    SKILL_KEYWORDS = []
+if not SKILL_KEYWORDS:
+    st.warning("No skill keywords available — skill scoring will be disabled.")
 WEIGHTS = {"bio": 2, "pdf": 3, "bmw_affiliation": 5}
 
 def calculate_skill_score(profile, pdf_text):

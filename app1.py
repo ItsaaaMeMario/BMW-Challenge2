@@ -56,7 +56,9 @@ st.markdown("<p class='sub-title'>AI-powered tool to identify BMW-affiliated exp
 # API KEY INPUT
 # ────────────────────────────────────────────────
 with st.expander("🔐 Enter your OpenAI API key to enable AI chat"):
-    api_key = st.text_input("Enter your OpenAI API key:", type="password")
+    # Provide an explicit key to avoid StreamlitDuplicateElementId when widgets
+    # with the same label are created in different files or reruns.
+    api_key = st.text_input("Enter your OpenAI API key:", type="password", key="openai_api_key")
     if api_key:
         st.success("✅ API key loaded successfully!")
 
@@ -107,32 +109,6 @@ st.markdown("</div>", unsafe_allow_html=True)
 # ────────────────────────────────────────────────
 # SKILL SCORING SYSTEM
 # ────────────────────────────────────────────────
-skills = functionCalling.extract_skills_from_description("outputs/full_text.txt", client)
-SKILL_KEYWORDS = skills["skills"]
-print(skills)
-WEIGHTS = {"bio": 2, "pdf": 3, "bmw_affiliation": 5}
-
-def calculate_skill_score(profile, pdf_text):
-    """Compute skill scores for a GitHub profile based on bio, company, and PDF content."""
-    bio_text = (profile.get("bio") or "").lower()
-    company_text = (profile.get("company") or "").lower()
-    pdf_text = (pdf_text or "").lower()
-
-    skills_found = {}
-    for skill in SKILL_KEYWORDS:
-        s = skill.lower()
-        score = 0
-        if s in bio_text:
-            score += WEIGHTS["bio"]
-        if s in pdf_text:
-            score += WEIGHTS["pdf"]
-        skills_found[skill] = score
-
-    bmw_bonus = WEIGHTS["bmw_affiliation"] if "bmw" in company_text or "bmw" in bio_text else 0
-    total_score = sum(skills_found.values()) + bmw_bonus
-    profile["skills_found"] = skills_found
-    profile["skill_score"] = total_score
-    return profile
 
 # ────────────────────────────────────────────────
 # IMPROVED SKILL CHARTS (SAFE VERSION)
@@ -237,7 +213,18 @@ st.markdown("### 🔎 Search BMW Experts on GitHub")
 
 if st.button("Search & Rank Experts"):
     with st.spinner("Fetching BMW-affiliated profiles and computing skill scores..."):
-        results = githubAPI.search_github_bmw_profiles(per_page=10, max_pages=2, pdf_text=pdf_text)
+        skills = functionCalling.extract_skills_from_description("outputs/full_text.txt", client)
+        # Defensive handling: ensure we have a list of skills
+        SKILL_KEYWORDS = []
+        if isinstance(skills, dict):
+            SKILL_KEYWORDS = skills.get("skills") or []
+        if not isinstance(SKILL_KEYWORDS, list):
+            SKILL_KEYWORDS = []
+        if not SKILL_KEYWORDS:
+            st.warning("No skill keywords available — skill scoring will be disabled.")
+        print(skills)
+        WEIGHTS = {"bio": 2, "pdf": 3, "bmw_affiliation": 5}
+        results = githubAPI.search_github_bmw_profiles(per_page=10, max_pages=2, pdf_text=pdf_text, skills_keywords=SKILL_KEYWORDS, weights=WEIGHTS)
 
     if results:
         st.success(f"✅ Found {len(results)} BMW-related profiles. Showing top 10:")
