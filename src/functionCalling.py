@@ -43,15 +43,19 @@ def extract_skills_from_description(file_path: str) -> dict:
 
     # 5. Craft a clear prompt for the API that requests JSON output
     prompt = f"""
-    You are an expert HR analyst and recruiter. 
-    Analyze the following project description and return a JSON object with exactly this structure:
+    You are an expert HR analyst and recruiter specializing in talent matching for technical projects. Your task is to analyze a given project description and infer a single, cohesive job profile for one specific role that would best execute the project. Do not mix roles (e.g., avoid combining engineer skills with HR competencies—focus on one unified profile, such as a Software Engineer or Data Analyst).
+    Based on the project description, extract and synthesize:
+    Exactly 3 concrete technical skills (e.g., Python, SQL, React) that are directly relevant and essential for the role.
+    Exactly 2 relevant educational backgrounds or fields of study (e.g., Computer Science, Data Engineering) that align with the skills and project needs.
+    Output only a valid JSON object in this exact structure. Each array item must represent precisely one skill or field (no duplicates, no sub-lists). If fewer than the required items are identifiable, pad with empty strings or use empty arrays where appropriate—but aim for the specified counts. No additional text, explanations, or markdown.
+    
     {{
         "skills": ["skill1", "skill2", ...],  // Array of all technical skills, soft skills, and methodologies
         "education": ["field1", "field2", ...] // Array of relevant fields of study or degrees
     }}
     
     Extract all relevant:
-    - Three Concrete Technical skills (e.g., Python, SQL, React)
+    - Ten Concrete Technical skills (e.g., Python, SQL, React)
     - Two Educational backgrounds and fields of study
     
     Important: Return ONLY the JSON object, no additional text or explanation.
@@ -103,16 +107,10 @@ if __name__ == "__main__":
     analysis_result = extract_skills_from_description(file_to_analyze)
     
     # Print the result (pretty JSON if dict)
+    print(analysis_result)
     print("--- Gemini Analysis Result ---")
     if isinstance(analysis_result, dict):
         print(json.dumps(analysis_result, indent=2, ensure_ascii=False))
     else:
         print(analysis_result)
     print("------------------------------")
-    
-    # Clean up the dummy file if it exists
-    if os.path.exists("project.txt"):
-        try:
-            os.remove("project.txt")
-        except Exception:
-            pass

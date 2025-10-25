@@ -8,7 +8,9 @@ import json
 import matplotlib.pyplot as plt
 import numpy as np
 import fitz
+import functionCalling
 from openai import OpenAI
+
 
 # Use the project's PDF extractor which prefers pdfplumber and OCR fallback
 try:
@@ -109,12 +111,9 @@ st.markdown("</div>", unsafe_allow_html=True)
 # ────────────────────────────────────────────────
 # SKILL SCORING LOGIC
 # ────────────────────────────────────────────────
-SKILL_KEYWORDS = [
-    "AI", "Machine Learning", "Data Science", "Python", "Deep Learning",
-    "Computer Vision", "Autonomous Driving", "Unity", "Unreal Engine",
-    "Game Design", "AR", "VR", "Infotainment", "C++", "ROS", "Simulation",
-    "Embedded Systems", "Reinforcement Learning", "Generative AI"
-]
+test = functionCalling.extract_skills_from_description("outputs/full_text.txt")
+SKILL_KEYWORDS = test["skills"] 
+print(SKILL_KEYWORDS)
 
 WEIGHTS = {"bio": 2, "pdf": 3, "bmw_affiliation": 5}
 
