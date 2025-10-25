@@ -223,3 +223,4 @@ if user_input := st.chat_input("Ask about BMW cars, PDFs, or GitHub results...")
 # ────────────────────────────────────────────────
 st.markdown("<br><hr>", unsafe_allow_html=True)
 st.markdown("<p style='text-align:center; color:gray;'>💙 Built with GPT, Streamlit, & GitHub API | BMW AI Chatbot</p>", unsafe_allow_html=True)
+ 
