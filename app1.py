@@ -312,4 +312,4 @@ if user_input := st.chat_input("Ask about BMW experts, skills, or project help..
 # FOOTER
 # ────────────────────────────────────────────────
 st.markdown("<br><hr>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:gray;'>💙 Built with GPT, Streamlit, Matplotlib & GitHub API | BMW Expert Finder</p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:gray;'>💙 Built with GPT, Streamlit, Matplotlib & GitHub API | BMW Expert Findr</p>", unsafe_allow_html=True)
