@@ -2,18 +2,7 @@ import os
 import json
 from openai import OpenAI
 
-# 1. Get the API key from environment variable (standard practice)
-API_KEY = os.environ.get("OPENAI_API_KEY")
-
-if not API_KEY:
-    raise ValueError("OPENAI_API_KEY environment variable not set. "
-                     "Please set it before running the script.")
-
-# 2. Initialize OpenAI client
-client = OpenAI(api_key=API_KEY)
-
-
-def extract_skills_from_description(file_path: str) -> dict:
+def extract_skills_from_description(file_path: str, client: OpenAI) -> dict:
     """
     Reads a project description from a .txt file and uses the OpenAI API
     to extract relevant job skills and educational backgrounds.

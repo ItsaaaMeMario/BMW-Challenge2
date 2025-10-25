@@ -111,7 +111,7 @@ st.markdown("</div>", unsafe_allow_html=True)
 # ────────────────────────────────────────────────
 # SKILL SCORING LOGIC
 # ────────────────────────────────────────────────
-test = functionCalling.extract_skills_from_description("outputs/full_text.txt")
+test = functionCalling.extract_skills_from_description("outputs/full_text.txt", client)
 SKILL_KEYWORDS = test["skills"] 
 print(SKILL_KEYWORDS)
 
