@@ -9,9 +9,10 @@ import matplotlib.pyplot as plt
 import fitz
 from openai import OpenAI
 import functionCalling
+import githubAPI
 
 # ────────────────────────────────────────────────
-# TRY PDF EXTRACTION IMPORTS
+# OPTIONAL IMPORT FOR CUSTOM PDF EXTRACTION
 # ────────────────────────────────────────────────
 try:
     from src.extract_pdf import extract_text_and_images
@@ -22,10 +23,13 @@ except Exception:
         extract_text_and_images = None
 
 # ────────────────────────────────────────────────
-# STREAMLIT CONFIG
+# STREAMLIT PAGE CONFIG
 # ────────────────────────────────────────────────
 st.set_page_config(page_title="BMW Expert Finder 🚗", page_icon="🚗", layout="wide")
 
+# ────────────────────────────────────────────────
+# STYLING
+# ────────────────────────────────────────────────
 st.markdown("""
     <style>
     body {
@@ -46,7 +50,7 @@ st.markdown("""
 # HEADER
 # ────────────────────────────────────────────────
 st.markdown("<h1 class='main-title'>BMW Expert Finder 🚗</h1>", unsafe_allow_html=True)
-st.markdown("<p class='sub-title'>AI-powered system to identify BMW-affiliated experts based on GitHub data and uploaded documents.</p>", unsafe_allow_html=True)
+st.markdown("<p class='sub-title'>AI-powered tool to identify BMW-affiliated experts using GitHub data and uploaded documents.</p>", unsafe_allow_html=True)
 
 # ────────────────────────────────────────────────
 # API KEY INPUT
@@ -59,7 +63,7 @@ with st.expander("🔐 Enter your OpenAI API key to enable AI chat"):
 client = OpenAI(api_key=api_key) if api_key else None
 
 # ────────────────────────────────────────────────
-# PDF UPLOAD
+# PDF UPLOAD SECTION
 # ────────────────────────────────────────────────
 st.markdown("<div class='pdf-box'>", unsafe_allow_html=True)
 uploaded_file = st.file_uploader("📄 Upload a BMW PDF (manual, research, or report)", type=["pdf"])
@@ -75,7 +79,7 @@ if uploaded_file:
     with open(saved_path, "wb") as f:
         f.write(file_bytes)
 
-    if extract_text_and_images is not None:
+    if extract_text_and_images:
         try:
             ok = extract_text_and_images(str(saved_path), outdir="outputs")
             if ok:
@@ -90,23 +94,26 @@ if uploaded_file:
         except Exception as e:
             st.error(f"⚠️ Error during PDF extraction: {e}")
     else:
+        # fallback using PyMuPDF
         try:
             doc = fitz.open(stream=file_bytes, filetype="pdf")
             for page in doc:
                 pdf_text += page.get_text("text")
             st.info("📘 PDF content successfully extracted (PyMuPDF).")
         except Exception as e:
-            st.error("⚠️ PDF extraction unavailable. Install 'pymupdf' or 'pdfplumber'.")
+            st.error(f"⚠️ PDF extraction unavailable: {e}")
 st.markdown("</div>", unsafe_allow_html=True)
 
 # ────────────────────────────────────────────────
-# SKILL SCORING
+# SKILL SCORING SYSTEM
 # ────────────────────────────────────────────────
-test = functionCalling.extract_skills_from_description("outputs/full_text.txt", client)
-SKILL_KEYWORDS = test["skills"]
+skills = functionCalling.extract_skills_from_description("outputs/full_text.txt", client)
+SKILL_KEYWORDS = skills["skills"]
+print(skills)
 WEIGHTS = {"bio": 2, "pdf": 3, "bmw_affiliation": 5}
 
 def calculate_skill_score(profile, pdf_text):
+    """Compute skill scores for a GitHub profile based on bio, company, and PDF content."""
     bio_text = (profile.get("bio") or "").lower()
     company_text = (profile.get("company") or "").lower()
     pdf_text = (pdf_text or "").lower()
@@ -114,12 +121,12 @@ def calculate_skill_score(profile, pdf_text):
     skills_found = {}
     for skill in SKILL_KEYWORDS:
         s = skill.lower()
-        count = 0
+        score = 0
         if s in bio_text:
-            count += WEIGHTS["bio"]
+            score += WEIGHTS["bio"]
         if s in pdf_text:
-            count += WEIGHTS["pdf"]
-        skills_found[skill] = count
+            score += WEIGHTS["pdf"]
+        skills_found[skill] = score
 
     bmw_bonus = WEIGHTS["bmw_affiliation"] if "bmw" in company_text or "bmw" in bio_text else 0
     total_score = sum(skills_found.values()) + bmw_bonus
@@ -128,34 +135,42 @@ def calculate_skill_score(profile, pdf_text):
     return profile
 
 # ────────────────────────────────────────────────
-# RADAR CHART + BAR CHART
+# IMPROVED SKILL CHARTS (SAFE VERSION)
 # ────────────────────────────────────────────────
 def plot_skill_charts(skills_dict, expert_name):
+    """Plot radar and bar charts for skill distribution with clear labels and error safety."""
+    if not skills_dict:
+        st.warning(f"⚠️ No skills found for {expert_name}, skipping chart.")
+        return
+
     skills = list(skills_dict.keys())
     values = list(skills_dict.values())
+
+    if not values or all(v == 0 for v in values):
+        st.warning(f"⚠️ No valid skill values for {expert_name}, skipping chart.")
+        return
+
     N = len(skills)
-
-    if all(v == 0 for v in values):
-        values = [0.1 for _ in values]
-
     angles = np.linspace(0, 2 * np.pi, N, endpoint=False).tolist()
     values += values[:1]
     angles += angles[:1]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 6), subplot_kw=dict(polar=True))
-    fig.patch.set_facecolor("#0f0f0f")
+    fig = plt.figure(figsize=(14, 6), facecolor="#0f0f0f")
+    ax1 = plt.subplot(1, 2, 1, polar=True)
+    ax2 = plt.subplot(1, 2, 2)
 
     # Radar Chart
     ax1.set_facecolor("#1c1c1c")
-    ax1.fill(angles, values, color="#00ADEF", alpha=0.25)
+    ax1.fill(angles, values, color="#00ADEF", alpha=0.3, label="Skill Level")
     ax1.plot(angles, values, color="#00ADEF", linewidth=2.5)
     ax1.set_xticks(angles[:-1])
     ax1.set_xticklabels([s.title() for s in skills], color='white', size=10)
-    max_val = max(values)
-    ax1.set_yticks(np.linspace(0, max_val, 4))
-    ax1.set_yticklabels([f"{int(v)}" for v in np.linspace(0, max_val, 4)], color="gray", size=8)
+    ax1.set_yticklabels([])
     ax1.set_title(f"{expert_name} — Skill Radar", color="#00ADEF", size=14, pad=20, weight='bold')
+    ax1.legend(loc="upper right", bbox_to_anchor=(1.3, 1.1), labelcolor='white')
     ax1.grid(color="gray", linestyle="dashed", linewidth=0.5, alpha=0.5)
+
+    max_val = max(values) if values else 1
     for angle, val in zip(angles[:-1], values[:-1]):
         ax1.text(angle, val + max_val * 0.05, f"{int(val)}", ha='center', va='center', color='white', size=9)
 
@@ -163,17 +178,24 @@ def plot_skill_charts(skills_dict, expert_name):
     ax2.set_facecolor("#1c1c1c")
     bars = ax2.barh(skills, values[:-1], color="#00ADEF", alpha=0.8)
     ax2.set_title("Skill Strength Comparison", color="white", size=13, pad=10)
-    ax2.set_xlabel("Score", color="lightgray")
+    ax2.set_xlabel("Score (Weighted Skill Presence)", color="lightgray", size=10)
+    ax2.set_ylabel("Skill", color="lightgray", size=10)
     ax2.tick_params(colors="white")
+
     for bar, val in zip(bars, values[:-1]):
         ax2.text(val + 0.2, bar.get_y() + bar.get_height()/2, f"{int(val)}", va='center', color='white', size=9)
+
+    fig.text(0.5, -0.05,
+             "Skill scores are derived from occurrences in the expert’s bio, company, and the uploaded BMW document.\n"
+             "Higher values indicate stronger alignment with BMW-relevant skills.",
+             ha='center', color='lightgray', fontsize=10)
 
     st.pyplot(fig)
 
 # ────────────────────────────────────────────────
-# GITHUB SEARCH
+# GITHUB SEARCH FUNCTION
 # ────────────────────────────────────────────────
-def search_github_bmw_profiles(per_page=10, max_pages=1, pdf_text=""):
+def old_search_github_bmw_profiles(per_page=10, max_pages=1, pdf_text=""):
     base_url = "https://api.github.com"
     headers = {'Accept': 'application/vnd.github.v3+json'}
     all_users = []
@@ -209,17 +231,17 @@ def search_github_bmw_profiles(per_page=10, max_pages=1, pdf_text=""):
     return all_users
 
 # ────────────────────────────────────────────────
-# SEARCH RESULTS DISPLAY
+# DISPLAY SEARCH RESULTS (TOP 10)
 # ────────────────────────────────────────────────
 st.markdown("### 🔎 Search BMW Experts on GitHub")
 
 if st.button("Search & Rank Experts"):
     with st.spinner("Fetching BMW-affiliated profiles and computing skill scores..."):
-        results = search_github_bmw_profiles(per_page=10, max_pages=2, pdf_text=pdf_text)
+        results = githubAPI.search_github_bmw_profiles(per_page=10, max_pages=2, pdf_text=pdf_text)
 
     if results:
-        st.success(f"✅ Found {len(results)} BMW-related profiles. Showing top 3:")
-        for i, r in enumerate(results[:3], start=1):
+        st.success(f"✅ Found {len(results)} BMW-related profiles. Showing top 10:")
+        for i, r in enumerate(results[:10], start=1):
             st.markdown(f"### 🏆 #{i}: [{r['name'] or r['username']}]({r['url']})")
             st.markdown(f"💼 **Company:** {r['company']}")
             st.markdown(f"📍 **Location:** {r['location'] or 'Unknown'}")
@@ -228,7 +250,7 @@ if st.button("Search & Rank Experts"):
             plot_skill_charts(r["skills_found"], r["name"] or r["username"])
             st.markdown("---")
 
-        st.session_state["results"] = results[:5]
+        st.session_state["results"] = results[:10]
     else:
         st.warning("No BMW-affiliated GitHub profiles found.")
 
@@ -287,4 +309,4 @@ if user_input := st.chat_input("Ask about BMW experts, skills, or project help..
 # FOOTER
 # ────────────────────────────────────────────────
 st.markdown("<br><hr>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:gray;'>💙 Built with GPT, Streamlit, Matplotlib & GitHub API | BMW Expert Finder</p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:gray;'>💙 Built with GPT, Streamlit, Matplotlib & GitHub API | BMW Expert Findr</p>", unsafe_allow_html=True)
