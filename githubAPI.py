@@ -5,9 +5,7 @@ import time
 from datetime import datetime
 from typing import List, Dict, Any
 import re
-from dotenv import load_dotenv
-
-load_dotenv()
+import app1
 
 def is_likely_bmw_employee(bio: str, company: str, location: str) -> bool:
     """
@@ -65,7 +63,7 @@ def is_likely_bmw_employee(bio: str, company: str, location: str) -> bool:
 
     return score >= 3  # Require at least 3 points for high confidence
 
-def search_github_bmw_profiles(per_page: int = 30, max_pages: int = 3):
+def search_github_bmw_profiles(per_page: int = 30, max_pages: int = 3, pdf_text: str = "") -> List[Dict[str, Any]]:
     """
     Searches GitHub for profiles likely belonging to BMW employees.
     
@@ -74,7 +72,7 @@ def search_github_bmw_profiles(per_page: int = 30, max_pages: int = 3):
     - max_pages (int): Maximum number of pages to fetch
     
     Returns:
-    - List of dicts with user details
+    - List of dicts with user details (only those with confidence > 3)
     """
     base_url = "https://api.github.com"
     search_url = f"{base_url}/search/users"
@@ -202,23 +200,25 @@ def search_github_bmw_profiles(per_page: int = 30, max_pages: int = 3):
         if any('BMW' in o.upper() for o in (d.get('organizations') or [])):
             confidence += 2
             
-        profile = {
-            'username': username,
-            'name': d.get('name', ''),
-            'html_url': d.get('html_url', ''),
-            'bio': bio,
-            'company': company,
-            'location': location,
-            'email': d.get('email', ''),
-            'public_repos': d.get('public_repos', 0),
-            'followers': d.get('followers', 0),
-            'confidence_score': confidence
-        }
-        
-        # Save all profiles, not just high confidence ones
-        all_users.append(profile)
-        if confidence > 0:
-            print(f"Found potential BMW profile: {username} (confidence: {confidence})")
+        # --- MODIFICATION 1 ---
+        # Only add profiles if confidence score is greater than 3
+        if confidence >= 3:
+            profile = {
+                'username': username,
+                'name': d.get('name', ''),
+                'html_url': d.get('html_url', ''),
+                'bio': bio,
+                'company': company,
+                'location': location,
+                'email': d.get('email', ''),
+                'public_repos': d.get('public_repos', 0),
+                'followers': d.get('followers', 0),
+                'confidence_score': confidence
+            }
+            
+            all_users.append(profile)
+            print(f"Found high-confidence BMW profile: {username} (confidence: {confidence})")
+        # --- END MODIFICATION 1 ---
 
     # If we already collected enough from orgs, return early
     if len(all_users) >= max_profiles_returned:
@@ -288,26 +288,27 @@ def search_github_bmw_profiles(per_page: int = 30, max_pages: int = 3):
                     except Exception:
                         orgs = []
 
-                    profile = {
-                        'username': username,
-                        'name': user_details.get('name', ''),
-                        'html_url': user_details.get('html_url', ''),
-                        'bio': bio,
-                        'company': company,
-                        'location': location,
-                        'email': user_details.get('email', ''),
-                        'public_repos': user_details.get('public_repos', 0),
-                        'followers': user_details.get('followers', 0),
-                        'joined_date': user_details.get('created_at', ''),
-                        'last_updated': user_details.get('updated_at', ''),
-                        'twitter_username': user_details.get('twitter_username', ''),
-                        'orgs': orgs,
-                        'confidence_score': confidence
-                    }
+                    # --- MODIFICATION 2 ---
+                    # Only add profiles if confidence score is greater than 3
+                    if confidence >= 3:
+                        profile = {
+                            'username': username,
+                            'name': user_details.get('name', ''),
+                            'url': user_details.get('html_url', ''),
+                            'bio': bio,
+                            'company': company,
+                            'location': location,
+                            'public_repos': user_details.get('public_repos', 0),
+                            'followers': user_details.get('followers', 0),
+                            'orgs': orgs,
+                            'confidence_score': confidence
+                        }
 
-                    all_users.append(profile)
-                    print(json.dumps(profile, indent=2))
-                    print("-" * 50)
+                        app1.calculate_skill_score(profile, pdf_text)
+                        all_users.append(profile)
+                        print(json.dumps(profile, indent=2))
+                        print("-" * 50)
+                    # --- END MODIFICATION 2 ---
 
                 if not users:
                     break  # no more results for this query
@@ -318,9 +319,8 @@ def search_github_bmw_profiles(per_page: int = 30, max_pages: int = 3):
 
             # Respect GitHub API rate limits between pages
             time.sleep(1)
+            
     return all_users
-
-    # Repository scanning removed to reduce API calls and data volume
 
 def save_results(profiles: List[Dict[str, Any]], filename: str = "github_candidates.json") -> None:
     """
