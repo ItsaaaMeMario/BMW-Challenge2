@@ -1,11 +1,24 @@
 import streamlit as st
 import time
-import fitz  # PyMuPDF for PDF parsing
+import tempfile
+import os
+from pathlib import Path
 import requests
 import json
 import matplotlib.pyplot as plt
 import numpy as np
+import fitz
 from openai import OpenAI
+
+# Use the project's PDF extractor which prefers pdfplumber and OCR fallback
+try:
+    from src.extract_pdf import extract_text_and_images
+except Exception:
+    # If the module isn't importable (running as package or different path), try relative import
+    try:
+        from extract_pdf import extract_text_and_images
+    except Exception:
+        extract_text_and_images = None
 
 # ────────────────────────────────────────────────
 # STREAMLIT CONFIG
@@ -56,10 +69,41 @@ uploaded_file = st.file_uploader("📄 Upload a BMW PDF (manual, research, or re
 pdf_text = ""
 if uploaded_file:
     st.success(f"✅ Uploaded: {uploaded_file.name}")
-    doc = fitz.open(stream=uploaded_file.read(), filetype="pdf")
-    for page in doc:
-        pdf_text += page.get_text("text")
-    st.info("📘 PDF content successfully extracted and analyzed.")
+    # Read bytes once
+    file_bytes = uploaded_file.read()
+
+    # Save uploaded file to outputs/uploaded_pdfs for processing
+    upload_dir = Path("outputs") / "uploaded_pdfs"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    saved_path = upload_dir / uploaded_file.name
+    with open(saved_path, "wb") as f:
+        f.write(file_bytes)
+
+    # Prefer project extractor if available
+    if extract_text_and_images is not None:
+        try:
+            ok = extract_text_and_images(str(saved_path), outdir="outputs")
+            if ok:
+                full_text_file = Path("outputs") / "full_text.txt"
+                if full_text_file.exists():
+                    pdf_text = full_text_file.read_text(encoding="utf-8")
+                    st.info("📘 PDF content successfully extracted and analyzed.")
+                else:
+                    st.warning("⚠️ Extraction succeeded but 'outputs/full_text.txt' not found.")
+            else:
+                st.error("⚠️ PDF extraction failed. Ensure required libraries (pdfplumber, PyPDF2) are installed.")
+        except Exception as e:
+            st.error(f"⚠️ Error during PDF extraction: {e}")
+    else:
+        # Fallback: try PyMuPDF if available
+        try:
+            doc = fitz.open(stream=file_bytes, filetype="pdf")
+            for page in doc:
+                pdf_text += page.get_text("text")
+            st.info("📘 PDF content successfully extracted (PyMuPDF). You can now ask about it!")
+        except Exception as e:
+            st.error("⚠️ PDF extraction is not available. Install 'pymupdf' or 'pdfplumber' in your environment.")
+            st.write(str(e))
 st.markdown("</div>", unsafe_allow_html=True)
 
 # ────────────────────────────────────────────────

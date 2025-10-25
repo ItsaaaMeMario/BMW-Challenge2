@@ -8,7 +8,7 @@ Features:
 - save metadata to `metadata.txt`
 - optional OCR (requires `pytesseract` and tesseract installed)
 
-Usage: python -m src.extract_pdf --input file.pdf --outdir outputs
+Usage: python -m src.extract_pdf --input B2B_Connect_Motorrad_1-Pager_reference.pdf --outdir outputs
 """
 from pathlib import Path
 import argparse
