@@ -108,6 +108,7 @@ st.markdown("</div>", unsafe_allow_html=True)
 # ────────────────────────────────────────────────
 test = functionCalling.extract_skills_from_description("outputs/full_text.txt", client)
 SKILL_KEYWORDS = test["skills"]
+
 WEIGHTS = {"bio": 2, "pdf": 3, "bmw_affiliation": 5}
 
 def calculate_skill_score(profile, pdf_text):
