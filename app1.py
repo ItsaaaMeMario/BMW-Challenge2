@@ -281,8 +281,3 @@ if user_input := st.chat_input("Ask about BMW experts, skills, or project help..
             time.sleep(0.01)
         st.session_state.messages.append({"role": "assistant", "content": reply})
 
-# ────────────────────────────────────────────────
-# FOOTER
-# ────────────────────────────────────────────────
-st.markdown("<br><hr>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:gray;'>💙 Built with GPT, Streamlit, Matplotlib & GitHub API | BMW Expert Finder</p>", unsafe_allow_html=True)
