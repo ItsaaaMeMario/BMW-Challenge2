@@ -1,0 +1,13 @@
+pdfplumber==0.7.6
+PyPDF2==3.0.1
+Pillow==10.0.0
+pytesseract==0.3.10
+tqdm==4.65.0
+transformers>=4.30.0
+torch>=1.13.0
+streamlit
+requests
+matplotlib
+numpy
+PyMuPDF
+openai

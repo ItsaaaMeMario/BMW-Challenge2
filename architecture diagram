@@ -1,0 +1,135 @@
+import networkx as nx
+import matplotlib.pyplot as plt
+
+# Create a directed graph
+G = nx.DiGraph()
+
+# Define nodes for each component
+nodes = {
+    # Data Sources
+    "Employee Portal": "Data Sources",
+    "GitHub Repos": "Data Sources",
+    "ORCID/Lens": "Data Sources",
+    # Ingest Layer
+    "Connectors": "Ingest",
+    "PII Filter": "Ingest",
+    # Storage
+    "Azure Blob": "Storage",
+    # Processing (Databricks)
+    "ETL/Skills": "Processing",
+    "Embeddings": "Processing",
+    "Vector Index": "Processing",
+    # API Layer
+    "FastAPI + RAG": "API",
+    "Azure AD Auth": "API",
+    # Frontend
+    "Streamlit UI": "Frontend",
+    # Monitoring
+    "Azure Monitor": "Monitoring"
+}
+
+# Add nodes to the graph
+for node, group in nodes.items():
+    G.add_node(node, group=group)
+
+# Define edges (data flow)
+edges = [
+    # Data Sources to Ingest
+    ("Employee Portal", "Connectors"),
+    ("GitHub Repos", "Connectors"),
+    ("ORCID/Lens", "Connectors"),
+    ("Connectors", "PII Filter"),
+    # Ingest to Storage
+    ("PII Filter", "Azure Blob"),
+    # Storage to Processing
+    ("Azure Blob", "ETL/Skills"),
+    ("ETL/Skills", "Embeddings"),
+    ("Embeddings", "Vector Index"),
+    # Processing to API
+    ("Vector Index", "FastAPI + RAG"),
+    # API to Frontend
+    ("FastAPI + RAG", "Streamlit UI"),
+    # Feedback loop (Frontend to API)
+    ("Streamlit UI", "FastAPI + RAG"),
+    # Monitoring connections
+    ("PII Filter", "Azure Monitor"),
+    ("ETL/Skills", "Azure Monitor"),
+    ("FastAPI + RAG", "Azure Monitor"),
+]
+
+# Add edges to the graph
+G.add_edges_from(edges)
+
+# Define positions using a layered layout (left-to-right)
+pos = {
+    "Employee Portal": (0, 2),
+    "GitHub Repos": (0, 1),
+    "ORCID/Lens": (0, 0),
+    "Connectors": (1, 1.5),
+    "PII Filter": (1, 0.5),
+    "Azure Blob": (2, 1),
+    "ETL/Skills": (3, 1.5),
+    "Embeddings": (3, 1),
+    "Vector Index": (3, 0.5),
+    "FastAPI + RAG": (4, 1),
+    "Azure AD Auth": (4, 0.5),
+    "Streamlit UI": (5, 1),
+    "Azure Monitor": (4, 0)
+}
+
+# Define colors for each group
+group_colors = {
+    "Data Sources": "#D8E8F6",  # Light blue (Azure-inspired)
+    "Ingest": "#A3BFFA",        # Purple
+    "Storage": "#C4E4B7",       # Green
+    "Processing": "#FFD7B5",    # Orange
+    "API": "#F4BFFF",           # Pink
+    "Frontend": "#B3E5FC",      # Light blue
+    "Monitoring": "#FFCCBC"     # Coral
+}
+
+# Create figure for slides (16:9 aspect ratio)
+plt.figure(figsize=(12, 6.75))
+
+# Draw nodes with group-specific colors
+for node, attrs in G.nodes(data=True):
+    group = attrs["group"]
+    nx.draw_networkx_nodes(
+        G, pos, nodelist=[node], node_color=group_colors[group],
+        node_shape="s", node_size=3000, edgecolors="black"
+    )
+
+# Draw edges (solid for data flow, dashed for monitoring/feedback)
+for edge in edges:
+    if edge[1] == "Azure Monitor" or edge[0] == "Streamlit UI":
+        nx.draw_networkx_edges(G, pos, edgelist=[edge], style="dashed", arrows=True)
+    else:
+        nx.draw_networkx_edges(G, pos, edgelist=[edge], arrows=True)
+
+# Draw labels
+nx.draw_networkx_labels(G, pos, font_size=8, font_weight="bold")
+
+# Add group labels (annotations)
+group_pos = {
+    "Data Sources": (0, 2.5),
+    "Ingest": (1, 2),
+    "Storage": (2, 1.5),
+    "Processing": (3, 2),
+    "API": (4, 1.5),
+    "Frontend": (5, 1.5),
+    "Monitoring": (4, -0.5)
+}
+for group, (x, y) in group_pos.items():
+    plt.text(x, y, group, fontsize=10, fontweight="bold", ha="center", va="center",
+             bbox=dict(facecolor="white", edgecolor="black", alpha=0.7))
+
+# Customize plot
+plt.title("Expert Search Chatbot Architecture", fontsize=14, pad=20)
+plt.axis("off")  # Hide axes for clean look
+plt.tight_layout()
+
+# Save as high-resolution PNG for slides
+plt.savefig("architecture_diagram.png", dpi=300, bbox_inches="tight")
+plt.close()
+
+print("Diagram saved as 'architecture_diagram.png'. Ready for slides!")
