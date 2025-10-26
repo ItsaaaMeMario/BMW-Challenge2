@@ -5,7 +5,13 @@ import time
 from datetime import datetime
 from typing import List, Dict, Any
 import re
-import app1
+from pathlib import Path
+from dotenv import load_dotenv
+from src.commit_skills import analyze_user_skills
+
+# Load environment variables from .env file
+env_path = Path(__file__).resolve().parent / '.env'
+load_dotenv(env_path)
 
 def is_likely_bmw_employee(bio: str, company: str, location: str) -> bool:
     """
@@ -82,46 +88,30 @@ def search_github_bmw_profiles(per_page: int = 30, max_pages: int = 3, pdf_text:
     # variants and role keywords to broaden recall.
     search_queries = [
         'BMW',
-        'BMW+Group',
-        'BMW+AG',
-        '"Bayerische Motoren Werke"',
-        'BMW+in:bio',
-        'BMW+in:company',
-        'BMW+location:Munich',
-        'BMW+location:München',
-        'BMW+Automotive',
-        'bmw+developer',
-        'bmw+engineer',
-        'bmw+software',
-        'bmw+data',
-        'bmw+research',
-        'bmw+intern',
-        'bmw+motorrad',
-        'bmw+group+in:company',
         'bmwgroup',
-        'bmwgroup.com',
-        'bmw.de',
-        'bayerische+motoren+werke'
     ]
     
     all_users = []
     seen_usernames = set()  # Track unique users
 
-    # Controls to avoid huge crawls and long runtimes
-    max_profiles_returned = int(os.environ.get('MAX_PROFILES_RETURNED', 200))
-    max_candidates_to_inspect = int(os.environ.get('MAX_CANDIDATES_INSPECT', 500))
+    # Load configuration from environment
+    max_profiles_returned = int(os.getenv('MAX_PROFILES_RETURNED', '200'))
+    max_candidates_to_inspect = int(os.getenv('MAX_CANDIDATES_INSPECT', '500'))
     inspected_candidates = 0
+
+    # Configure request headers
     headers = {
         'Accept': 'application/vnd.github.v3+json',
         'User-Agent': 'BMW-Profile-Analyzer'
     }
     
-    # Optional: use an authenticated token (GITHUB_TOKEN) to increase rate limits
-    token = os.environ.get('GITHUB_TOKEN')
+    # Load GitHub token from environment
+    token = os.getenv('GITHUB_TOKEN')
     if token:
         headers['Authorization'] = f'token {token}'
+        print("✓ Using GitHub token from .env")
     else:
-        print("Warning: No GITHUB_TOKEN found in environment. Rate limits will be lower.")
+        print("⚠️ No GITHUB_TOKEN found in .env file - rate limits will be lower")
 
     # --- Strategy A: discover BMW-related organizations first and collect their public members ---
     def discover_org_members(org_queries: List[str], max_orgs: int = 10) -> List[str]:
@@ -324,24 +314,95 @@ def search_github_bmw_profiles(per_page: int = 30, max_pages: int = 3, pdf_text:
 
 
 def calculate_skill_score(profile, pdf_text, SKILL_KEYWORDS=None, WEIGHTS=None):
-    """Compute skill scores for a GitHub profile based on bio, company, and PDF content."""
+    """
+    Compute skill scores for a GitHub profile based on bio, company, PDF content,
+    and GitHub commit analysis.
+    """
     bio_text = (profile.get("bio") or "").lower()
     company_text = (profile.get("company") or "").lower()
     pdf_text = (pdf_text or "").lower()
+    username = profile.get("username", "")
 
+    if WEIGHTS is None:
+        WEIGHTS = {
+            "bio": 2,
+            "pdf": 3,
+            "bmw_affiliation": 5,
+            "commit_evidence": 4  # New weight for commit-based evidence
+        }
+
+    # Initialize skills dictionary
     skills_found = {}
-    for skill in SKILL_KEYWORDS:
-        s = skill.lower()
-        score = 0
-        if s in bio_text:
-            print("found skill in bio")
-            score += WEIGHTS["bio"]
-        skills_found[skill] = score
+    if SKILL_KEYWORDS:
+        for skill in SKILL_KEYWORDS:
+            skills_found[skill] = 0
 
+    # 1. Score from bio/profile
+    for skill, score in skills_found.items():
+        s = skill.lower()
+        if s in bio_text:
+            skills_found[skill] += WEIGHTS["bio"]
+            print(f"Found skill '{skill}' in bio")
+
+   
+
+    # 3. Score from commit analysis
+    token = os.environ.get('GITHUB_TOKEN')
+    commit_analysis = None
+    try:
+        if username:  # Only analyze if we have a username
+            # Pass the SKILL_KEYWORDS coming from the caller so commit analysis
+            # generates patterns and scores only for the requested skills.
+            commit_analysis = analyze_user_skills(username, token, skills=SKILL_KEYWORDS)
+            if isinstance(commit_analysis, dict) and "skills" in commit_analysis and not "error" in commit_analysis:
+                commit_skills = commit_analysis["skills"]
+                for skill, commit_score in commit_skills.items():
+                    if not SKILL_KEYWORDS:  # If no keywords provided, use commit skills directly
+                        skills_found[skill] = commit_score
+                        continue
+                        
+                    # Map commit analysis skills to our keyword set
+                    matching_keywords = [
+                        k for k in SKILL_KEYWORDS
+                        if k.lower() in skill.lower() or skill.lower() in k.lower()
+                    ]
+                    for k in matching_keywords:
+                        # Normalize commit score (0-10) to our weight scale
+                        normalized_score = (commit_score / 10.0) * WEIGHTS.get("commit_evidence", 4)
+                        skills_found[k] += normalized_score
+                        print(f"Found skill '{k}' in commits (score: {normalized_score:.1f})")
+                print(f"Analyzed {commit_analysis.get('total_commits_analyzed', 0)} commits for {username}")
+    except Exception as e:
+        print(f"Commit analysis failed for {username}: {e}")
+        # Store error for debugging
+        profile["commit_analysis_error"] = str(e)
+
+    # 4. BMW affiliation bonus
     bmw_bonus = WEIGHTS["bmw_affiliation"] if "bmw" in company_text or "bmw" in bio_text else 0
+
+    # Calculate total score and store results
     total_score = sum(skills_found.values()) + bmw_bonus
+    
+    # Add analysis results to profile
     profile["skills_found"] = skills_found
     profile["skill_score"] = total_score
+    
+    # Safely check commit analysis results
+    has_commit_analysis = False
+    if 'commit_analysis' in locals():
+        if isinstance(commit_analysis, dict) and "skills" in commit_analysis:
+            has_commit_analysis = True
+            profile["commit_analysis"] = {
+                "skills": commit_analysis["skills"],
+                "total_commits": commit_analysis.get("total_commits_analyzed", 0)
+            }
+    
+    profile["skill_sources"] = {
+        "from_bio": bool(bio_text),
+        "from_pdf": bool(pdf_text),
+        "from_commits": has_commit_analysis
+    }
+    
     return profile
 
 
