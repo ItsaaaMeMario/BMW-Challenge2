@@ -1,8 +1,13 @@
 import os
 import json
 from openai import OpenAI
+from dotenv import load_dotenv
+from pathlib import Path
 
-def extract_skills_from_description(file_path: str, client: OpenAI) -> dict:
+# Load environment variables
+
+
+def extract_skills_from_description(file_path: str) -> dict:
     """
     Reads a project description from a .txt file and uses the OpenAI API
     to extract relevant job skills and educational backgrounds.
@@ -14,6 +19,10 @@ def extract_skills_from_description(file_path: str, client: OpenAI) -> dict:
         A dict containing the parsed JSON response with keys "skills" and "education".
         On error, returns a dict with empty lists and an "error" field describing the problem.
     """
+    env_path = Path(__file__).resolve().parent.parent / '.env'
+    load_dotenv(env_path)
+    api_key = os.getenv("OPENAI_API_KEY")
+    client = OpenAI(api_key=api_key) if api_key else None
 
     # If no client provided, return safe empty result
     if client is None:

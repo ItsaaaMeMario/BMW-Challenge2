@@ -9,6 +9,24 @@ from pathlib import Path
 from dotenv import load_dotenv
 from src.commit_skills import analyze_user_skills
 
+# Liste der ausgeschlossenen GitHub-Profile
+EXCLUDED_PROFILES = {
+    'BayerischeMotorenWerke'
+}
+
+def is_excluded_profile(username: str) -> bool:
+    """
+    Überprüft, ob ein Benutzername zu den ausgeschlossenen Profilen gehört.
+    
+    Args:
+    - username (str): Der zu überprüfende GitHub-Benutzername
+    
+    Returns:
+    - bool: True wenn der Benutzer ausgeschlossen werden soll
+    """
+    username = username.lower()
+    return any(bot in username for bot in EXCLUDED_PROFILES) or username in EXCLUDED_PROFILES
+
 # Load environment variables from .env file
 env_path = Path(__file__).resolve().parent / '.env'
 load_dotenv(env_path)

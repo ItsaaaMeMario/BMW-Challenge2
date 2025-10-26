@@ -52,17 +52,6 @@ st.markdown("""
 st.markdown("<h1 class='main-title'>BMW Expert Finder 🚗</h1>", unsafe_allow_html=True)
 st.markdown("<p class='sub-title'>AI-powered tool to identify BMW-affiliated experts using GitHub data and uploaded documents.</p>", unsafe_allow_html=True)
 
-# ────────────────────────────────────────────────
-# API KEY INPUT
-# ────────────────────────────────────────────────
-with st.expander("🔐 Enter your OpenAI API key to enable AI chat"):
-    # Provide an explicit key to avoid StreamlitDuplicateElementId when widgets
-    # with the same label are created in different files or reruns.
-    api_key = st.text_input("Enter your OpenAI API key:", type="password", key="openai_api_key")
-    if api_key:
-        st.success("✅ API key loaded successfully!")
-
-client = OpenAI(api_key=api_key) if api_key else None
 
 # ────────────────────────────────────────────────
 # PDF UPLOAD SECTION
@@ -213,7 +202,7 @@ st.markdown("### 🔎 Search BMW Experts on GitHub")
 
 if st.button("Search & Rank Experts"):
     with st.spinner("Fetching BMW-affiliated profiles and computing skill scores..."):
-        skills = functionCalling.extract_skills_from_description("outputs/full_text.txt", client)
+        skills = functionCalling.extract_skills_from_description("outputs/full_text.txt")
         # Defensive handling: ensure we have a list of skills
         SKILL_KEYWORDS = []
         if isinstance(skills, dict):
